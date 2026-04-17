@@ -1,0 +1,1592 @@
+import telebot
+from telebot import types
+import sqlite3
+import threading
+import time
+import random
+import string
+import json
+from datetime import datetime, timedelta
+import os
+import csv
+import io
+from telebot.types import WebAppInfo
+from anticheat import AntiCheatSystem
+from broadcast import BroadcastSystem
+from getoldb import DatabaseImportSystem
+from withdrawlimit import WithdrawLimitSystem
+from adminhelp import AdminHelpSystem
+# ======================== CONFIGURATION ========================
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
+ADMIN_ID = 7353041224
+HELP_USERNAME = "@itsukiarai"
+MESSAGE_EFFECT_ID = "5104841245755180586"
+FORCE_JOIN_CHANNELS = ["@skullmodder","@botsarefather","@upilootpay"]
+REQUEST_CHANNEL = "https://t.me/+kOrz7X6VUygyYjk1"
+NOTIFICATION_CHANNEL = "@upilootpay"
+
+WELCOME_IMAGE = "https://image2url.com/r2/default/images/1775843670811-7e698bcc-a37c-46f9-a0bd-6a5cabe5f6ec.png"
+WITHDRAWAL_IMAGE = "https://image2url.com/r2/default/images/1775843858548-29ae7a16-81b2-4c75-aded-cfb3093df954.png"
+
+DEFAULT_SETTINGS = {
+    "per_refer": 2,
+    "min_withdraw": 5,
+    "welcome_bonus": 0.5,
+    "daily_bonus": 0.5,
+    "daily_bonus_random_enabled": False,
+    "daily_bonus_random_min": 0.2,
+    "daily_bonus_random_max": 1.0,
+    "min_refs_for_daily_bonus": 1,
+    "min_refs_for_redeem_code": 2,
+    "max_withdraw_per_day": 100,
+    "withdraw_enabled": True,
+    "refer_enabled": True,
+    "gift_enabled": True,
+    "bonus_menu_title": "Bonus",
+    "gift_menu_title": "Gift",
+    "games_menu_title": "Games",
+    "bot_maintenance": False,
+    "welcome_image": WELCOME_IMAGE,
+    "withdraw_image": WITHDRAWAL_IMAGE,
+    "withdraw_time_start": 0,
+    "withdraw_time_end": 23,
+    "max_gift_create": 100,
+    "min_gift_amount": 3,
+    "tasks_enabled": True,
+    "redeem_withdraw_enabled": True,
+    "redeem_min_withdraw": 1,
+    "redeem_multiple_of": 1,
+    "redeem_gst_cut": 3,
+    "referral_system_enabled": True,
+    "referral_level_1_enabled": True,
+    "referral_level_1_reward": 2.0,
+    "referral_level_2_enabled": True,
+    "referral_level_2_reward": 1.0,
+    "referral_level_3_enabled": True,
+    "referral_level_3_reward": 0.5,
+    "referral_reward_mode": "fixed",
+    "referral_level_1_percent": 0,
+    "referral_level_2_percent": 0,
+    "referral_level_3_percent": 0,
+    "referral_require_verification": True,
+    "referral_require_force_join": True,
+    "inactivity_deduction_enabled": True,
+    "inactivity_deduction_percent": 10,
+    "inactivity_days": 2,
+    "inactivity_no_referrals": True,
+    "inactivity_no_activity": True,
+    "withdraw_bonus_tax_enabled": True,
+    "withdraw_bonus_tax_percent": 70,
+    "withdraw_bonus_tax_apply_on_upi": True,
+    "withdraw_bonus_tax_apply_on_redeem": True,
+    "withdraw_taxable_balance_types": ["bonus_balance"],
+    "upi_gst_enabled": False,
+    "upi_gst_percent": 0,
+    "ip_verification_enabled": True,
+    "games_enabled": True,
+    "game_style": "web",
+    "games_show_history": True,
+    "games_section_visible": True,
+    "game_coming_soon_text": "New games coming soon",
+    "mines_game_enabled": True,
+    "mines_game_mode": "web",
+    "mines_win_ratio": 35,
+    "mines_reward_multiplier": 1.8,
+    "mines_loss_multiplier": 1.0,
+    "mines_min_bet": 1,
+    "mines_max_bet": 50,
+    "mines_cooldown_seconds": 15,
+    "mines_force_result": "auto",
+    "mines_daily_limit": 50,
+    "mines_max_winnings_per_round": 100,
+    "bet_next_enabled": True,
+    "bet_next_visible": True,
+    "bet_next_auto_reward": True,
+    "bet_next_min_bet": 1,
+    "bet_next_max_bet": 500,
+    "bet_next_default_multiplier": 1.8,
+    "bet_next_gst_enabled": False,
+    "bet_next_gst_percent": 0,
+    "bet_next_cooldown_minutes": 0,
+    "bet_next_daily_user_limit": 20,
+    "dice_duel_enabled": True,
+    "dice_duel_visible": True,
+    "dice_duel_min_bet": 1,
+    "dice_duel_max_bet": 100,
+    "dice_duel_win_ratio": 48,
+    "dice_duel_reward_multiplier": 1.9,
+    "dice_duel_daily_limit": 30,
+    "guess_next_display_name": "Guess Next",
+}
+
+
+PE = {
+    "eyes": "5210956306952758910","smile": "5461117441612462242","zap": "5456140674028019486",
+    "comet": "5224607267797606837","bag": "5229064374403998351","no_entry": "5260293700088511294",
+    "prohibited": "5240241223632954241","excl": "5274099962655816924","double_excl": "5440660757194744323",
+    "question_excl": "5314504236132747481","question": "5436113877181941026","warning": "5447644880824181073",
+    "warning2": "5420323339723881652","globe": "5447410659077661506","speech": "5443038326535759644",
+    "thought": "5467538555158943525","question2": "5452069934089641166","chart": "5231200819986047254",
+    "up": "5449683594425410231","down": "5447183459602669338","candle": "5451882707875276247",
+    "chart_up": "5244837092042750681","chart_down": "5246762912428603768","check": "5206607081334906820",
+    "cross": "5210952531676504517","cool": "5222079954421818267","bell": "5458603043203327669",
+    "disguise": "5391112412445288650","clown": "5269531045165816230","lips": "5395444514028529554",
+    "pin": "5397782960512444700","money": "5409048419211682843","fly_money": "5233326571099534068",
+    "fly_money2": "5231449120635370684","fly_money3": "5278751923338490157","fly_money4": "5290017777174722330",
+    "fly_money5": "5231005931550030290","exchange": "5402186569006210455","play": "5264919878082509254",
+    "red": "5411225014148014586","green": "5416081784641168838","arrow": "5416117059207572332",
+    "fire": "5424972470023104089","boom": "5276032951342088188","mic": "5294339927318739359",
+    "mic2": "5224736245665511429","megaphone": "5424818078833715060","shush": "5431609822288033666",
+    "thumbs_down": "5449875686837726134","speaking": "5460795800101594035","search": "5231012545799666522",
+    "shield": "5251203410396458957","link": "5271604874419647061","pc": "5282843764451195532",
+    "copyright": "5323442290708985472","info": "5334544901428229844","thumbs_up": "5337080053119336309",
+    "play2": "5348125953090403204","pause": "5359543311897998264","hundred": "5341498088408234504",
+    "refresh": "5375338737028841420","top": "5415655814079723871","new_tag": "5382357040008021292",
+    "soon": "5440621591387980068","location": "5391032818111363540","plus": "5397916757333654639",
+    "diamond": "5427168083074628963","star": "5438496463044752972","sparkle": "5325547803936572038",
+    "crown": "5217822164362739968","trash": "5445267414562389170","bookmark": "5222444124698853913",
+    "envelope": "5253742260054409879","lock": "5296369303661067030","surprised": "5303479226882603449",
+    "paperclip": "5305265301917549162","gear": "5341715473882955310","game": "5361741454685256344",
+    "speaker": "5388632425314140043","hourglass": "5386367538735104399","down_arrow": "5406745015365943482",
+    "sun": "5402477260982731644","rain": "5399913388845322366","moon": "5449569374065152798",
+    "snow": "5449449325434266744","rainbow": "5409109841538994759","drop": "5393512611968995988",
+    "calendar": "5413879192267805083","bulb": "5422439311196834318","gold": "5440539497383087970",
+    "silver": "5447203607294265305","bronze": "5453902265922376865","music": "5463107823946717464",
+    "free": "5406756500108501710","pencil": "5395444784611480792","siren": "5395695537687123235",
+    "shopping": "5406683434124859552","home": "5416041192905265756","flag": "5460755126761312667",
+    "party": "5461151367559141950",
+    "target": "5411225014148014586","rocket": "5424972470023104089","trophy": "5440539497383087970",
+    "medal": "5447203607294265305","task": "5334544901428229844","done": "5206607081334906820",
+    "pending2": "5386367538735104399","reject": "5210952531676504517","new": "5382357040008021292",
+    "coins": "5409048419211682843","wallet": "5233326571099534068","verify": "5251203410396458957",
+    "submit": "5397916757333654639","active": "5416081784641168838","inactive": "5411225014148014586",
+    "tag": "5382357040008021292","key": "5296369303661067030","people": "5337080053119336309",
+    "admin": "5217822164362739968","database": "5282843764451195532","add": "5397916757333654639",
+    "edit": "5395444784611480792","delete": "5445267414562389170","export": "5406756500108501710",
+    "import": "5406756500108501710","stats": "5231200819986047254","list": "5334544901428229844",
+}
+
+def pe(name):
+    eid = PE.get(name, "")
+    if eid:
+        return f'<tg-emoji emoji-id="{eid}">⭐</tg-emoji>'
+    return "⭐"
+
+# ======================== BOT INIT ========================
+bot = telebot.TeleBot(BOT_TOKEN, parse_mode=None)
+# ======================== DATABASE ========================
+DB_PATH = os.environ.get("DB_PATH", "/data/bot_database.db")
+DB_LOCK = threading.Lock()
+PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
+
+def get_public_base_url():
+    url = (os.environ.get("PUBLIC_BASE_URL") or "").strip().rstrip("/")
+    if url:
+        return url
+    railway_static = (os.environ.get("RAILWAY_STATIC_URL") or "").strip().rstrip("/")
+    if railway_static:
+        if railway_static.startswith("http://") or railway_static.startswith("https://"):
+            return railway_static
+        return "https://" + railway_static.lstrip("/")
+    railway_domain = (os.environ.get("RAILWAY_PUBLIC_DOMAIN") or "").strip().rstrip("/")
+    if railway_domain:
+        if railway_domain.startswith("http://") or railway_domain.startswith("https://"):
+            return railway_domain
+        return "https://" + railway_domain.lstrip("/")
+    return ""
+def get_db():
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=30)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+def init_db():
+    conn = get_db()
+    c = conn.cursor()
+    c.executescript("""
+        CREATE TABLE IF NOT EXISTS users (
+            user_id INTEGER PRIMARY KEY,
+            username TEXT DEFAULT '',
+            first_name TEXT DEFAULT '',
+            balance REAL DEFAULT 0,
+            total_earned REAL DEFAULT 0,
+            total_withdrawn REAL DEFAULT 0,
+            referral_count INTEGER DEFAULT 0,
+            referred_by INTEGER DEFAULT 0,
+            upi_id TEXT DEFAULT '',
+            banned INTEGER DEFAULT 0,
+            joined_at TEXT DEFAULT '',
+            last_daily TEXT DEFAULT '',
+            is_premium INTEGER DEFAULT 0,
+            referral_paid INTEGER DEFAULT 0,
+            ip_address TEXT DEFAULT '',
+            ip_verified INTEGER DEFAULT 0,
+            bonus_balance REAL DEFAULT 0,
+            referral_earnings REAL DEFAULT 0,
+            last_active_at TEXT DEFAULT '',
+            last_referral_at TEXT DEFAULT '',
+            inactivity_deducted_at TEXT DEFAULT '',
+            total_deductions REAL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS withdrawals (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER,
+            amount REAL,
+            upi_id TEXT,
+            status TEXT DEFAULT 'pending',
+            created_at TEXT DEFAULT '',
+            processed_at TEXT DEFAULT '',
+            admin_note TEXT DEFAULT '',
+            txn_id TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS gift_codes (
+            code TEXT PRIMARY KEY,
+            amount REAL,
+            created_by INTEGER,
+            claimed_by INTEGER DEFAULT 0,
+            created_at TEXT DEFAULT '',
+            claimed_at TEXT DEFAULT '',
+            is_active INTEGER DEFAULT 1,
+            gift_type TEXT DEFAULT 'user',
+            max_claims INTEGER DEFAULT 1,
+            total_claims INTEGER DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS gift_claims (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT,
+            user_id INTEGER,
+            claimed_at TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value TEXT
+        );
+        CREATE TABLE IF NOT EXISTS broadcasts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            message TEXT,
+            sent_count INTEGER DEFAULT 0,
+            failed_count INTEGER DEFAULT 0,
+            created_at TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS bonus_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER,
+            amount REAL,
+            bonus_type TEXT,
+            created_at TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS tasks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT DEFAULT '',
+            description TEXT DEFAULT '',
+            reward REAL DEFAULT 0,
+            task_type TEXT DEFAULT 'channel',
+            task_url TEXT DEFAULT '',
+            task_channel TEXT DEFAULT '',
+            required_action TEXT DEFAULT 'join',
+            status TEXT DEFAULT 'active',
+            created_by INTEGER DEFAULT 0,
+            created_at TEXT DEFAULT '',
+            updated_at TEXT DEFAULT '',
+            max_completions INTEGER DEFAULT 0,
+            total_completions INTEGER DEFAULT 0,
+            image_url TEXT DEFAULT '',
+            order_num INTEGER DEFAULT 0,
+            is_repeatable INTEGER DEFAULT 0,
+            category TEXT DEFAULT 'general'
+        );
+        CREATE TABLE IF NOT EXISTS task_submissions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            task_id INTEGER,
+            user_id INTEGER,
+            status TEXT DEFAULT 'pending',
+            submitted_at TEXT DEFAULT '',
+            reviewed_at TEXT DEFAULT '',
+            proof_text TEXT DEFAULT '',
+            proof_file_id TEXT DEFAULT '',
+            admin_note TEXT DEFAULT '',
+            reward_paid REAL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS task_completions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            task_id INTEGER,
+            user_id INTEGER,
+            completed_at TEXT DEFAULT '',
+            reward_paid REAL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS admins (
+            user_id INTEGER PRIMARY KEY,
+            username TEXT DEFAULT '',
+            first_name TEXT DEFAULT '',
+            added_by INTEGER DEFAULT 0,
+            added_at TEXT DEFAULT '',
+            permissions TEXT DEFAULT 'all',
+            is_active INTEGER DEFAULT 1
+        );
+        CREATE TABLE IF NOT EXISTS admin_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            admin_id INTEGER,
+            action TEXT DEFAULT '',
+            details TEXT DEFAULT '',
+            created_at TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS referral_bonus_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER DEFAULT 0,
+            referred_user_id INTEGER DEFAULT 0,
+            level INTEGER DEFAULT 1,
+            reward REAL DEFAULT 0,
+            reward_mode TEXT DEFAULT 'fixed',
+            created_at TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS activity_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER DEFAULT 0,
+            activity_type TEXT DEFAULT '',
+            amount REAL DEFAULT 0,
+            meta TEXT DEFAULT '',
+            created_at TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS game_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER DEFAULT 0,
+            game_key TEXT DEFAULT '',
+            bet_amount REAL DEFAULT 0,
+            reward_amount REAL DEFAULT 0,
+            outcome TEXT DEFAULT '',
+            round_meta TEXT DEFAULT '',
+            created_at TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS redeem_codes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            platform TEXT DEFAULT '',
+            code TEXT UNIQUE,
+            amount REAL DEFAULT 0,
+            gst_cut REAL DEFAULT 5,
+            is_active INTEGER DEFAULT 1,
+            created_by INTEGER DEFAULT 0,
+            created_at TEXT DEFAULT '',
+            assigned_to INTEGER DEFAULT 0,
+            assigned_at TEXT DEFAULT '',
+            note TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS bet_next_rounds (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            option_a TEXT DEFAULT '',
+            option_b TEXT DEFAULT '',
+            start_at TEXT DEFAULT '',
+            end_at TEXT DEFAULT '',
+            min_bet REAL DEFAULT 1,
+            max_bet REAL DEFAULT 500,
+            reward_multiplier REAL DEFAULT 1.8,
+            reward_mode TEXT DEFAULT 'multiplier',
+            distribution_method TEXT DEFAULT 'fixed',
+            winning_option TEXT DEFAULT '',
+            status TEXT DEFAULT 'active',
+            gst_percent REAL DEFAULT 0,
+            cooldown_minutes INTEGER DEFAULT 0,
+            auto_reward INTEGER DEFAULT 1,
+            visible INTEGER DEFAULT 1,
+            custom_message TEXT DEFAULT '',
+            created_by INTEGER DEFAULT 0,
+            created_at TEXT DEFAULT '',
+            settled_at TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS bet_next_bets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            round_id INTEGER DEFAULT 0,
+            user_id INTEGER DEFAULT 0,
+            chosen_option TEXT DEFAULT '',
+            amount REAL DEFAULT 0,
+            reward_amount REAL DEFAULT 0,
+            tax_amount REAL DEFAULT 0,
+            status TEXT DEFAULT 'placed',
+            created_at TEXT DEFAULT '',
+            settled_at TEXT DEFAULT '',
+            admin_note TEXT DEFAULT ''
+        );
+    """)
+
+    try:
+        c.execute("ALTER TABLE users ADD COLUMN referral_paid INTEGER DEFAULT 0")
+    except:
+        pass
+
+    try:
+        c.execute("ALTER TABLE users ADD COLUMN ip_address TEXT DEFAULT ''")
+    except:
+        pass
+
+    try:
+        c.execute("ALTER TABLE users ADD COLUMN ip_verified INTEGER DEFAULT 0")
+    except:
+        pass
+    try:
+        c.execute("ALTER TABLE withdrawals ADD COLUMN method TEXT DEFAULT 'upi'")
+    except:
+        pass
+
+    try:
+        c.execute("ALTER TABLE withdrawals ADD COLUMN redeem_code_id INTEGER DEFAULT 0")
+    except:
+        pass
+
+    try:
+        c.execute("ALTER TABLE withdrawals ADD COLUMN redeem_product TEXT DEFAULT ''")
+    except:
+        pass
+
+    try:
+        c.execute("ALTER TABLE withdrawals ADD COLUMN gst_amount REAL DEFAULT 0")
+    except:
+        pass
+
+    try:
+        c.execute("ALTER TABLE withdrawals ADD COLUMN net_amount REAL DEFAULT 0")
+    except:
+        pass
+
+    try:
+        c.execute("ALTER TABLE withdrawals ADD COLUMN payout_code TEXT DEFAULT ''")
+    except:
+        pass
+
+    for key, value in DEFAULT_SETTINGS.items():
+        c.execute(
+            "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)",
+            (key, json.dumps(value))
+        )
+
+    # Force redeem-code withdrawal rules from code so old DB values do not keep overriding them
+    c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("redeem_min_withdraw", json.dumps(DEFAULT_SETTINGS["redeem_min_withdraw"])))
+    c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("redeem_multiple_of", json.dumps(DEFAULT_SETTINGS["redeem_multiple_of"])))
+    c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("redeem_gst_cut", json.dumps(DEFAULT_SETTINGS["redeem_gst_cut"])))
+
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    c.execute(
+        "INSERT OR IGNORE INTO admins (user_id, username, first_name, added_by, added_at, permissions, is_active) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (ADMIN_ID, "main_admin", "Main Admin", 0, now, "all", 1)
+    )
+
+    conn.commit()
+    conn.close()
+init_db()
+
+def db_execute(query, params=(), fetch=False, fetchone=False):
+    with DB_LOCK:
+        conn = get_db()
+        try:
+            c = conn.cursor()
+            c.execute(query, params)
+            result = None
+            if fetchone:
+                result = c.fetchone()
+            elif fetch:
+                result = c.fetchall()
+            conn.commit()
+            return result
+        except Exception as e:
+            conn.rollback()
+            print(f"DB Error: {e} | Query: {query}")
+            return None
+        finally:
+            conn.close()
+
+def db_lastrowid(query, params=()):
+    with DB_LOCK:
+        conn = get_db()
+        try:
+            c = conn.cursor()
+            c.execute(query, params)
+            last_id = c.lastrowid
+            conn.commit()
+            return last_id
+        except Exception as e:
+            conn.rollback()
+            print(f"DB Error: {e}")
+            return None
+        finally:
+            conn.close()
+
+def get_setting(key):
+    row = db_execute("SELECT value FROM settings WHERE key=?", (key,), fetchone=True)
+    if row:
+        try:
+            return json.loads(row["value"])
+        except:
+            return row["value"]
+    return DEFAULT_SETTINGS.get(key)
+
+def set_setting(key, value):
+    db_execute(
+        "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+        (key, json.dumps(value))
+    )
+
+def get_user(user_id):
+    return db_execute("SELECT * FROM users WHERE user_id=?", (user_id,), fetchone=True)
+
+def get_all_users():
+    return db_execute("SELECT * FROM users", fetch=True) or []
+
+def get_user_count():
+    row = db_execute("SELECT COUNT(*) as cnt FROM users", fetchone=True)
+    return row["cnt"] if row else 0
+
+def get_total_withdrawn():
+    row = db_execute(
+        "SELECT SUM(amount) as total FROM withdrawals WHERE status='approved'",
+        fetchone=True
+    )
+    return (row["total"] or 0) if row else 0
+
+def get_total_pending():
+    row = db_execute(
+        "SELECT COUNT(*) as cnt FROM withdrawals WHERE status='pending'",
+        fetchone=True
+    )
+    return row["cnt"] if row else 0
+
+def get_total_referrals():
+    row = db_execute("SELECT SUM(referral_count) as total FROM users", fetchone=True)
+    return (row["total"] or 0) if row else 0
+
+def get_redeem_min_withdraw():
+    try:
+        value = float(get_setting("redeem_min_withdraw") or DEFAULT_SETTINGS["redeem_min_withdraw"])
+    except Exception:
+        value = float(DEFAULT_SETTINGS["redeem_min_withdraw"])
+    return max(1, value)
+
+def get_redeem_multiple_of():
+    try:
+        value = int(get_setting("redeem_multiple_of") or DEFAULT_SETTINGS["redeem_multiple_of"])
+    except Exception:
+        value = int(DEFAULT_SETTINGS["redeem_multiple_of"])
+    return max(1, value)
+
+def get_redeem_gst_cut():
+    try:
+        value = float(get_setting("redeem_gst_cut") or DEFAULT_SETTINGS["redeem_gst_cut"])
+    except Exception:
+        value = float(DEFAULT_SETTINGS["redeem_gst_cut"])
+    return max(0, value)
+
+def get_active_redeem_codes(limit=None):
+    query = (
+        "SELECT * FROM redeem_codes WHERE is_active=1 AND assigned_to=0 "
+        "ORDER BY amount ASC, platform ASC, id ASC"
+    )
+    if limit:
+        query += f" LIMIT {int(limit)}"
+    return db_execute(query, fetch=True) or []
+
+def get_redeem_code_by_id(code_id):
+    return db_execute("SELECT * FROM redeem_codes WHERE id=?", (code_id,), fetchone=True)
+
+def get_redeem_inventory_summary():
+    return db_execute(
+        "SELECT platform, amount, COUNT(*) as cnt FROM redeem_codes "
+        "WHERE is_active=1 AND assigned_to=0 GROUP BY platform, amount "
+        "ORDER BY amount ASC, platform ASC",
+        fetch=True
+    ) or []
+
+def assign_redeem_code_atomic(code_id, user_id):
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with DB_LOCK:
+        conn = get_db()
+        try:
+            c = conn.cursor()
+            c.execute(
+                "SELECT * FROM redeem_codes WHERE id=? AND is_active=1 AND assigned_to=0",
+                (code_id,)
+            )
+            row = c.fetchone()
+            if not row:
+                conn.rollback()
+                return None
+            c.execute(
+                "UPDATE redeem_codes SET is_active=0, assigned_to=?, assigned_at=? WHERE id=? AND is_active=1 AND assigned_to=0",
+                (user_id, now, code_id)
+            )
+            if c.rowcount != 1:
+                conn.rollback()
+                return None
+            conn.commit()
+            return dict(row)
+        except Exception as e:
+            conn.rollback()
+            print(f"Redeem assign error: {e}")
+            return None
+        finally:
+            conn.close()
+
+def show_upi_withdraw(chat_id, user_id):
+    user = get_user(user_id)
+    if not user:
+        safe_send(chat_id, "Please send /start first.")
+        return
+
+    limit_result = withdraw_limit.check_and_send_limit_message(chat_id, user_id)
+    if not limit_result["allowed"]:
+        return
+
+    today_withdraws = limit_result["used_today"]
+    daily_limit = limit_result["daily_limit"]
+    min_withdraw = get_setting("min_withdraw")
+
+    if user["balance"] < min_withdraw:
+        markup = types.InlineKeyboardMarkup()
+        markup.add(types.InlineKeyboardButton("👥 Refer & Earn More", callback_data="open_refer"))
+        safe_send(
+            chat_id,
+            f"{pe('warning')} <b>Insufficient Balance!</b>\n\n"
+            f"{pe('fly_money')} Balance: ₹{user['balance']:.2f}\n"
+            f"{pe('down_arrow')} Minimum: ₹{min_withdraw}\n"
+            f"{pe('calendar')} <b>Daily Limit:</b> {daily_limit} withdrawals per day\n"
+            f"{pe('calendar')} <b>Today's Withdrawals:</b> {today_withdraws}/{daily_limit}\n"
+            f"{pe('excl')} Need ₹{max(0, min_withdraw - user['balance']):.2f} more\n\n"
+            f"{pe('arrow')} Refer friends to earn more!",
+            reply_markup=markup
+        )
+        return
+
+    if user["upi_id"]:
+        markup = types.InlineKeyboardMarkup(row_width=1)
+        markup.add(
+            types.InlineKeyboardButton(f"✅ Use: {user['upi_id']}", callback_data="use_saved_upi"),
+            types.InlineKeyboardButton("✏️ Use Different UPI ID", callback_data="enter_new_upi"),
+            types.InlineKeyboardButton("🔙 Back", callback_data="open_withdraw")
+        )
+        withdraw_image = get_setting("withdraw_image")
+        caption = (
+            f"{pe('fly_money')} <b>UPI Withdraw Funds</b>\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━\n\n"
+            f"{pe('money')} <b>Balance:</b> ₹{user['balance']:.2f}\n"
+            f"{pe('calendar')} <b>Daily Limit:</b> {daily_limit} withdrawals per day\n"
+            f"{pe('calendar')} <b>Today's Withdrawals:</b> {today_withdraws}/{daily_limit}\n"
+            f"{pe('down_arrow')} <b>Min:</b> ₹{min_withdraw}\n"
+            f"{pe('link')} <b>Saved UPI:</b> {user['upi_id']}\n\n"
+            f"{pe('question2')} Choose an option:\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━"
+        )
+        try:
+            bot.send_photo(chat_id, withdraw_image, caption=caption, parse_mode="HTML", reply_markup=markup)
+        except:
+            safe_send(chat_id, caption, reply_markup=markup)
+    else:
+        set_state(user_id, "enter_upi")
+        safe_send(
+            chat_id,
+            f"{pe('pencil')} <b>Enter Your UPI ID</b>\n\n"
+            f"{pe('calendar')} <b>Daily Limit:</b> {daily_limit} withdrawals per day\n"
+            f"{pe('calendar')} <b>Today's Withdrawals:</b> {today_withdraws}/{daily_limit}\n\n"
+            f"{pe('info')} Valid formats:\n"
+            f"  <code>name@paytm</code>\n"
+            f"  <code>9876543210@okaxis</code>\n"
+            f"  <code>name@ybl</code>\n\n"
+            f"{pe('warning')} Double-check your UPI ID!"
+        )
+
+
+def show_redeem_withdraw(chat_id, user_id):
+    user = get_user(user_id)
+    if not user:
+        safe_send(chat_id, "Please send /start first.")
+        return
+
+    if not get_setting("redeem_withdraw_enabled"):
+        safe_send(chat_id, f"{pe('no_entry')} <b>Redeem code withdrawals are disabled right now.</b>")
+        return
+
+    redeem_min = get_redeem_min_withdraw()
+    gst_cut = get_redeem_gst_cut()
+    summary = get_redeem_inventory_summary()
+    if not summary:
+        safe_send(chat_id, f"{pe('warning')} <b>No redeem codes are available right now.</b>")
+        return
+
+    available_lines = []
+    active_codes = get_active_redeem_codes(limit=20)
+    for row in summary[:20]:
+        available_lines.append(f"• {row['platform']} — ₹{row['amount']:.0f} ({row['cnt']} available)")
+
+    markup = types.InlineKeyboardMarkup(row_width=2)
+    for row in active_codes[:20]:
+        label = f"{row['platform'][:14]} ₹{row['amount']:.0f}"
+        markup.add(types.InlineKeyboardButton(label, callback_data=f"rwsel|{row['id']}"))
+    markup.add(types.InlineKeyboardButton("🔙 Back", callback_data="open_withdraw"))
+
+    safe_send(
+        chat_id,
+        f"{pe('tag')} <b>Redeem Code Withdraw</b>\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n\n"
+        f"{pe('money')} <b>Your Balance:</b> ₹{user['balance']:.2f}\n"
+        f"{pe('down_arrow')} <b>Minimum Code Value:</b> ₹{redeem_min:.0f}\n"
+        f"{pe('info')} <b>GST / Fee:</b> ₹{gst_cut:.0f} extra per redemption\n"
+        f"{pe('arrow')} <b>Allowed amounts:</b> multiples of ₹{get_redeem_multiple_of():.0f} only\n\n"
+        f"{pe('list')} <b>Available Codes:</b>\n" + "\n".join(available_lines) + "\n\n"
+        f"{pe('warning')} You will be charged <b>Code Amount + ₹{gst_cut:.0f}</b> from your balance.",
+        reply_markup=markup
+    )
+
+def create_user(user_id, username, first_name, referred_by=0):
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    welcome_bonus = get_setting("welcome_bonus") or 0
+    existing = get_user(user_id)
+    if existing:
+        return False
+
+    db_execute(
+        "INSERT OR IGNORE INTO users "
+        "(user_id, username, first_name, balance, total_earned, bonus_balance, referred_by, joined_at, last_active_at, referral_paid, ip_address, ip_verified) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        (user_id, username or "", first_name or "User", welcome_bonus, welcome_bonus, welcome_bonus, referred_by, now, now, 0, "", 0)
+    )
+
+    if referred_by and referred_by != user_id:
+        referer = get_user(referred_by)
+        if referer:
+            try:
+                safe_send(
+                    referred_by,
+                    f"{pe('bell')} <b>New Referral Joined!</b>\n\n"
+                    f"{pe('info')} A user joined using your link.\n"
+                    f"{pe('hourglass')} Waiting for channel join and IP verification.\n\n"
+                    f"{pe('sparkle')} Reward will be added after verification!"
+                )
+            except:
+                pass
+
+    return True
+
+
+# 👇 YAHAN YE NAYA FUNCTION ADD KARO
+
+
+def now_str():
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def mark_user_active(user_id, activity_type="activity", amount=0, meta=""):
+    ts = now_str()
+    update_user(user_id, last_active_at=ts)
+    db_execute(
+        "INSERT INTO activity_log (user_id, activity_type, amount, meta, created_at) VALUES (?,?,?,?,?)",
+        (int(user_id), activity_type, float(amount or 0), str(meta or "")[:500], ts)
+    )
+
+
+def get_bonus_menu_button_label():
+    title = str(get_setting("bonus_menu_title") or "Bonus").strip() or "Bonus"
+    return f"🎁 {title}"
+
+
+def get_referral_level_chain(user_id):
+    chain = []
+    seen = {int(user_id)}
+    current = get_user(user_id)
+    for _ in range(3):
+        if not current:
+            break
+        parent_id = int(current["referred_by"] or 0)
+        if not parent_id or parent_id in seen:
+            break
+        parent = get_user(parent_id)
+        if not parent:
+            break
+        chain.append(parent)
+        seen.add(parent_id)
+        current = parent
+    return chain
+
+
+def calculate_referral_reward(level, base_amount):
+    mode = str(get_setting("referral_reward_mode") or "fixed").lower()
+    fixed = float(get_setting(f"referral_level_{level}_reward") or 0)
+    percent = float(get_setting(f"referral_level_{level}_percent") or 0)
+    if mode == "percent":
+        return max(0.0, round(float(base_amount or 0) * percent / 100.0, 2))
+    return max(0.0, round(fixed, 2))
+
+
+def get_referral_overview_text():
+    mode = str(get_setting("referral_reward_mode") or "fixed").upper()
+    lines = []
+    for level in (1, 2, 3):
+        enabled = bool(get_setting(f"referral_level_{level}_enabled"))
+        reward = get_setting(f"referral_level_{level}_reward")
+        percent = get_setting(f"referral_level_{level}_percent")
+        label = f"L{level} {'ON' if enabled else 'OFF'}"
+        lines.append(f"{label}: {percent}%" if mode == 'PERCENT' else f"{label}: ₹{float(reward or 0):.2f}")
+    return " | ".join(lines)
+
+
+def process_referral_bonus(user_id):
+    user = get_user(user_id)
+    if not user:
+        return {"ok": False, "message": "User not found"}
+    if not get_setting("referral_system_enabled"):
+        return {"ok": False, "message": "Referral system disabled"}
+    verification_required = bool(get_setting("ip_verification_enabled")) and bool(get_setting("referral_require_verification"))
+    if verification_required and int(user["ip_verified"] or 0) != 1:
+        return {"ok": False, "message": "IP not verified"}
+    if not bool(get_setting("ip_verification_enabled")) and int(user["ip_verified"] or 0) != 1:
+        update_user(user_id, ip_verified=1, verification_status='verified', verification_note='Verification disabled by admin', last_active_at=now_str())
+        user = get_user(user_id) or user
+    referred_by = int(user["referred_by"] or 0)
+    if not referred_by or referred_by == int(user_id):
+        return {"ok": False, "message": "No valid referrer"}
+    if int(user["referral_paid"] or 0) == 1:
+        return {"ok": False, "message": "Referral already paid"}
+    chain = get_referral_level_chain(user_id)
+    if not chain:
+        return {"ok": False, "message": "No referral chain found"}
+    paid_any = False
+    base_amount = float(get_setting("referral_level_1_reward") or get_setting("per_refer") or 0)
+    ts = now_str()
+    for idx, parent in enumerate(chain, start=1):
+        if not get_setting(f"referral_level_{idx}_enabled"):
+            continue
+        reward = calculate_referral_reward(idx, base_amount)
+        if reward <= 0:
+            continue
+        db_execute(
+            "UPDATE users SET balance=balance+?, bonus_balance=bonus_balance+?, total_earned=total_earned+?, referral_count=referral_count+CASE WHEN ?=1 THEN 1 ELSE 0 END, referral_earnings=referral_earnings+?, last_referral_at=?, last_active_at=? WHERE user_id=?",
+            (reward, reward, reward, idx, reward, ts, ts, int(parent["user_id"]))
+        )
+        db_execute(
+            "INSERT INTO referral_bonus_log (user_id, referred_user_id, level, reward, reward_mode, created_at) VALUES (?,?,?,?,?,?)",
+            (int(parent["user_id"]), int(user_id), idx, reward, str(get_setting("referral_reward_mode") or "fixed"), ts)
+        )
+        try:
+            safe_send(
+                int(parent["user_id"]),
+                f"{pe('party')} <b>Referral Level {idx} Reward Added!</b>\n\n"
+                f"{pe('money')} Amount: <b>₹{reward:.2f}</b>\n"
+                f"{pe('people')} Referred user: <code>{user_id}</code>\n"
+                f"{pe('sparkle')} {get_referral_overview_text()}"
+            )
+        except Exception:
+            pass
+        paid_any = True
+    if paid_any:
+        update_user(user_id, referral_paid=1, last_active_at=ts)
+        mark_user_active(user_id, "referral_verified", 0, "bonus_chain_paid")
+        return {"ok": True, "message": "Referral chain paid"}
+    return {"ok": False, "message": "No active referral level"}
+
+
+def get_random_daily_bonus():
+    if not get_setting("daily_bonus_random_enabled"):
+        return round(float(get_setting("daily_bonus") or 0), 2)
+    mn = float(get_setting("daily_bonus_random_min") or 0)
+    mx = float(get_setting("daily_bonus_random_max") or mn)
+    if mx < mn:
+        mn, mx = mx, mn
+    return round(random.uniform(mn, mx), 2)
+
+
+def can_claim_feature(user, feature_type="daily_bonus"):
+    needed = int(get_setting("min_refs_for_daily_bonus") if feature_type == "daily_bonus" else get_setting("min_refs_for_redeem_code") or 0)
+    current = int(user["referral_count"] or 0)
+    if current < needed:
+        return False, f"Need at least {needed} direct referral(s). Current: {current}."
+    return True, "ok"
+
+
+def maybe_apply_inactivity_deduction(user_id):
+    if not get_setting("inactivity_deduction_enabled"):
+        return None
+    user = get_user(user_id)
+    if not user:
+        return None
+    balance = float(user["balance"] or 0)
+    if balance <= 0:
+        return None
+    now = datetime.now()
+    inactivity_days = max(1, int(get_setting("inactivity_days") or 1))
+    last_active_raw = (user["last_active_at"] or user["joined_at"] or "").strip()
+    try:
+        last_active = datetime.strptime(last_active_raw, "%Y-%m-%d %H:%M:%S")
+    except Exception:
+        return None
+    if now - last_active < timedelta(days=inactivity_days):
+        return None
+    last_deduction_raw = (user["inactivity_deducted_at"] or "").strip()
+    if last_deduction_raw:
+        try:
+            last_deduction = datetime.strptime(last_deduction_raw, "%Y-%m-%d %H:%M:%S")
+            if now - last_deduction < timedelta(days=inactivity_days):
+                return None
+        except Exception:
+            pass
+    if bool(get_setting("inactivity_no_referrals")) and int(user["referral_count"] or 0) > 0:
+        return None
+    percent = max(0.0, float(get_setting("inactivity_deduction_percent") or 0))
+    deduction = round(balance * percent / 100.0, 2)
+    new_balance = max(0.01, round(balance - deduction, 2))
+    actual = round(balance - new_balance, 2)
+    if actual <= 0:
+        return None
+    update_user(user_id, balance=new_balance, total_deductions=round(float(user["total_deductions"] or 0) + actual, 2), inactivity_deducted_at=now_str())
+    return actual
+
+
+def calculate_withdrawal_fees(user, amount, method="upi"):
+    amount = float(amount or 0)
+    bonus_balance = float(user["bonus_balance"] or 0)
+    tax = 0.0
+    gst = 0.0
+    notes = []
+    if get_setting("withdraw_bonus_tax_enabled"):
+        apply = ((method == "upi" and get_setting("withdraw_bonus_tax_apply_on_upi")) or (method == "redeem" and get_setting("withdraw_bonus_tax_apply_on_redeem"))) and bonus_balance >= amount
+        if apply:
+            tax = round(amount * float(get_setting("withdraw_bonus_tax_percent") or 0) / 100.0, 2)
+            notes.append(f"Bonus tax {get_setting('withdraw_bonus_tax_percent')}%")
+    if method == "upi" and get_setting("upi_gst_enabled"):
+        gst = round(amount * float(get_setting("upi_gst_percent") or 0) / 100.0, 2)
+        if gst > 0:
+            notes.append(f"UPI GST {get_setting('upi_gst_percent')}%")
+    return {"requested": round(amount,2), "tax": round(tax,2), "gst": round(gst,2), "total_fee": round(tax+gst,2), "net_amount": round(max(0.0, amount-tax-gst),2), "notes": notes}
+
+
+def get_top_referrers(limit=10):
+    return db_execute("SELECT user_id, first_name, referral_count, referral_earnings FROM users ORDER BY referral_count DESC, referral_earnings DESC, user_id ASC LIMIT ?", (int(limit),), fetch=True) or []
+
+
+def get_user_game_history(user_id, limit=10):
+    return db_execute("SELECT * FROM game_history WHERE user_id=? ORDER BY id DESC LIMIT ?", (int(user_id), int(limit)), fetch=True) or []
+
+
+def can_play_game(user_id, game_key='mines'):
+    if not get_setting('games_enabled'):
+        return False, 'Games are disabled by admin.'
+    if game_key == 'mines' and not get_setting('mines_game_enabled'):
+        return False, 'Mine game is disabled by admin.'
+    cooldown = int(get_setting('mines_cooldown_seconds') or 0)
+    row = db_execute("SELECT created_at FROM game_history WHERE user_id=? AND game_key=? ORDER BY id DESC LIMIT 1", (int(user_id), game_key), fetchone=True)
+    if row and cooldown > 0:
+        try:
+            last_dt = datetime.strptime(row['created_at'], "%Y-%m-%d %H:%M:%S")
+            remaining = cooldown - int((datetime.now() - last_dt).total_seconds())
+            if remaining > 0:
+                return False, f'Wait {remaining}s before next game.'
+        except Exception:
+            pass
+    return True, 'ok'
+
+
+def play_mines_round(user_id, bet_amount):
+    user = get_user(user_id)
+    if not user:
+        return {"ok": False, "message": "User not found."}
+    allowed, reason = can_play_game(user_id, 'mines')
+    if not allowed:
+        return {"ok": False, "message": reason}
+    bet_amount = round(float(bet_amount or 0), 2)
+    min_bet = float(get_setting('mines_min_bet') or 1)
+    max_bet = float(get_setting('mines_max_bet') or bet_amount)
+    if bet_amount < min_bet or bet_amount > max_bet:
+        return {"ok": False, "message": f"Bet must be between ₹{min_bet:.2f} and ₹{max_bet:.2f}."}
+    if float(user['balance'] or 0) < bet_amount:
+        return {"ok": False, "message": 'Insufficient balance.'}
+    force = str(get_setting('mines_force_result') or 'auto').lower()
+    won = True if force == 'win' else False if force == 'lose' else random.randint(1, 100) <= int(get_setting('mines_win_ratio') or 35)
+    reward = round(bet_amount * float(get_setting('mines_reward_multiplier') or 1.8), 2) if won else 0.0
+    reward = min(reward, float(get_setting('mines_max_winnings_per_round') or reward or 0)) if won else 0.0
+    new_balance = round(float(user['balance'] or 0) - bet_amount + reward, 2)
+    update_user(user_id, balance=new_balance, total_earned=round(float(user['total_earned'] or 0) + max(0.0, reward - bet_amount), 2))
+    db_execute("INSERT INTO game_history (user_id, game_key, bet_amount, reward_amount, outcome, round_meta, created_at) VALUES (?,?,?,?,?,?,?)", (int(user_id), 'mines', bet_amount, reward, 'win' if won else 'lose', json.dumps({'ratio': get_setting('mines_win_ratio')}), now_str()))
+    return {"ok": True, "won": won, "bet": bet_amount, "reward": reward, "new_balance": new_balance}
+
+# 👇 FIR YE SAME REHNE DO
+def update_user(user_id, **kwargs):
+    if not kwargs:
+        return
+    sets = ", ".join([f"{k}=?" for k in kwargs])
+    vals = list(kwargs.values()) + [user_id]
+    db_execute(f"UPDATE users SET {sets} WHERE user_id=?", tuple(vals))
+
+def generate_code(length=8):
+    return ''.join(random.choices(string.ascii_uppercase + string.digits, k=length))
+
+def generate_txn_id():
+    return "TXN" + ''.join(random.choices(string.digits, k=10))
+#=================ip verify================
+def send_ip_verify_message(chat_id, user_id):
+    if not get_setting("ip_verification_enabled"):
+        return False
+    anticheat.send_ip_verify_message(chat_id, user_id)
+    return True
+
+# ======================== ADMIN MANAGEMENT ========================
+def is_admin(user_id):
+    if int(user_id) == int(ADMIN_ID):
+        return True
+    row = db_execute(
+        "SELECT * FROM admins WHERE user_id=? AND is_active=1",
+        (int(user_id),), fetchone=True
+    )
+    return row is not None
+
+def is_super_admin(user_id):
+    return int(user_id) == int(ADMIN_ID)
+
+def get_all_admins():
+    return db_execute("SELECT * FROM admins WHERE is_active=1", fetch=True) or []
+
+def add_admin(user_id, username, first_name, added_by, permissions="all"):
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    db_execute(
+        "INSERT OR REPLACE INTO admins (user_id, username, first_name, added_by, added_at, permissions, is_active) "
+        "VALUES (?,?,?,?,?,?,?)",
+        (int(user_id), username or "", first_name or "", int(added_by), now, permissions, 1)
+    )
+
+def remove_admin(user_id):
+    db_execute("UPDATE admins SET is_active=0 WHERE user_id=?", (int(user_id),))
+
+def log_admin_action(admin_id, action, details=""):
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    db_execute(
+        "INSERT INTO admin_logs (admin_id, action, details, created_at) VALUES (?,?,?,?)",
+        (admin_id, action, details, now)
+    )
+
+def get_admin_logs(limit=50):
+    return db_execute(
+        "SELECT * FROM admin_logs ORDER BY created_at DESC LIMIT ?",
+        (limit,), fetch=True
+    ) or []
+
+# ======================== SAFE SEND / EDIT ========================
+def safe_send(chat_id, text, **kwargs):
+    try:
+        return bot.send_message(chat_id, text, parse_mode="HTML", **kwargs)
+    except Exception as e:
+        print(f"safe_send error to {chat_id}: {e}")
+        return None
+
+def safe_edit(chat_id, message_id, text, **kwargs):
+    try:
+        return bot.edit_message_text(
+            text, chat_id=chat_id, message_id=message_id,
+            parse_mode="HTML", **kwargs
+        )
+    except Exception as e:
+        print(f"safe_edit error: {e}")
+        return None
+
+def safe_answer(call, text="", alert=False):
+    try:
+        bot.answer_callback_query(call.id, text, show_alert=alert)
+    except:
+        pass
+
+
+# ======================== SYSTEMS INIT ========================
+
+anticheat = AntiCheatSystem(
+    bot=bot,
+    db_path=DB_PATH,
+    db_execute=db_execute,
+    get_user=get_user,
+    update_user=update_user,
+    get_setting=get_setting,
+    set_setting=set_setting,
+    safe_send=safe_send,
+    safe_answer=safe_answer,
+    is_admin=is_admin,
+    pe=pe,
+    process_referral_bonus=process_referral_bonus,
+)
+anticheat.init_schema()
+anticheat.register_bot_handlers()
+
+broadcaster = BroadcastSystem(
+    bot=bot,
+    is_admin=is_admin,
+    get_all_users=get_all_users,
+    safe_send=safe_send,
+    log_admin_action=log_admin_action,
+)
+broadcaster.register_handlers()
+
+db_importer = DatabaseImportSystem(
+    bot=bot,
+    is_admin=is_admin,
+    safe_send=safe_send,
+    db_path=DB_PATH,
+    get_db=get_db,
+    db_execute=db_execute,
+    log_admin_action=log_admin_action,
+)
+db_importer.register_handlers()
+
+withdraw_limit = WithdrawLimitSystem(
+    db_execute=db_execute,
+    get_setting=get_setting,
+    set_setting=set_setting,
+    safe_send=safe_send,
+    pe=pe,
+)
+
+withdraw_limit.ensure_settings()
+admin_help = AdminHelpSystem(
+    bot=bot,
+    is_admin=is_admin,
+    safe_send=safe_send,
+    pe=pe,
+)
+
+admin_help.register_handlers()
+user_states = {}
+states_lock = threading.Lock()
+
+# ======================== DB GET (Admin) ========================
+def set_state(user_id, state, data=None):
+    with states_lock:
+        user_states[int(user_id)] = {"state": state, "data": data or {}}
+
+def get_state(user_id):
+    with states_lock:
+        return user_states.get(int(user_id), {}).get("state")
+
+def get_state_data(user_id):
+    with states_lock:
+        return user_states.get(int(user_id), {}).get("data", {})
+
+def clear_state(user_id):
+    with states_lock:
+        user_states.pop(int(user_id), None)
+
+# ======================== KEYBOARDS ========================
+def get_main_keyboard(user_id=None):
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=2)
+    markup.add(
+        types.KeyboardButton("💰 Balance"),
+        types.KeyboardButton("👥 Refer"),
+    )
+    markup.add(
+        types.KeyboardButton("🏧 Withdraw"),
+        types.KeyboardButton(get_bonus_menu_button_label()),
+    )
+    markup.add(
+        types.KeyboardButton("📋 Tasks"),
+    )
+    if user_id and is_admin(user_id):
+        markup.add(types.KeyboardButton("👑 Admin Panel"))
+    return markup
+
+def get_admin_keyboard():
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=2)
+    markup.add(
+        types.KeyboardButton("📊 Dashboard"),
+        types.KeyboardButton("👥 All Users"),
+    )
+    markup.add(
+        types.KeyboardButton("💳 Withdrawals"),
+        types.KeyboardButton("⚙️ Settings"),
+    )
+    markup.add(
+        types.KeyboardButton("📢 Broadcast"),
+        types.KeyboardButton("🎁 Gift Manager"),
+    )
+    markup.add(
+        types.KeyboardButton("🎟 Redeem Codes"),
+    )
+    markup.add(
+        types.KeyboardButton("📋 Task Manager"),
+        types.KeyboardButton("🗄 DB Manager"),
+    )
+    markup.add(
+        types.KeyboardButton("👮 Admin Manager"),
+        types.KeyboardButton("🔙 User Panel"),
+    )
+    return markup
+
+# ======================== FORCE JOIN ========================
+def check_force_join(user_id):
+    channels = [str(ch).strip() for ch in (FORCE_JOIN_CHANNELS or []) if str(ch).strip()]
+    if not channels:
+        return True
+
+    checked_any = False
+    for channel in channels:
+        try:
+            member = bot.get_chat_member(channel, user_id)
+            checked_any = True
+            status = str(getattr(member, "status", "")).lower()
+            if status in ["left", "kicked", "restricted"]:
+                return False
+        except Exception as e:
+            # Do not block /start just because a channel is private, invalid,
+            # or the bot is not admin there. Skip unverifiable channels.
+            print(f"Force join check warning for {channel}: {e}")
+            continue
+    return True if not checked_any else True
+
+
+def send_join_message(chat_id):
+    join_image = "https://advisory-brown-r63twvnsdu.edgeone.app/c693132c-cd1f-4a81-9b5e-8b8f042e490b.png"
+    markup = types.InlineKeyboardMarkup(row_width=2)
+
+    links = []
+    if REQUEST_CHANNEL:
+        links.append(types.InlineKeyboardButton("🔏 Request / Updates", url=REQUEST_CHANNEL))
+
+    for channel in (FORCE_JOIN_CHANNELS or []):
+        ch = str(channel).strip()
+        if not ch:
+            continue
+        if ch.startswith('@'):
+            url = f"https://t.me/{ch[1:]}"
+        elif ch.startswith('http://') or ch.startswith('https://'):
+            url = ch
+        else:
+            url = f"https://t.me/{ch}"
+        links.append(types.InlineKeyboardButton("🔒 Join", url=url))
+
+    row = []
+    for btn in links:
+        row.append(btn)
+        if len(row) == 2:
+            markup.add(*row)
+            row = []
+    if row:
+        markup.add(*row)
+
+    markup.add(types.InlineKeyboardButton("🔐 Joined - Verify", callback_data="verify_join"))
+    caption = (
+        f"{pe('warning')} <b>Join Required</b>\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n\n"
+        f"{pe('arrow')} Please join the required channels first.\n"
+        f"{pe('info')} After joining, tap <b>🔐 Joined - Verify</b>.\n\n"
+        f"{pe('excl')} Channels that cannot be verified by the bot will not block your /start flow.\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━"
+    )
+    try:
+        bot.send_photo(chat_id, join_image, caption=caption, parse_mode="HTML", reply_markup=markup)
+    except Exception as e:
+        print(f"send_join_message photo error: {e}")
+        bot.send_message(chat_id, caption, parse_mode="HTML", reply_markup=markup)
+
+# ======================== NOTIFICATIONS ========================
+def send_public_withdrawal_notification(user_id, amount, upi_id, status, txn_id=""):
+    try:
+        user = get_user(user_id)
+        name = user["first_name"] if user else "User"
+        masked = (upi_id[:3] + "****" + upi_id[-4:]) if len(upi_id) > 7 else "****"
+        bot_username = bot.get_me().username
+        WD_IMAGE = "https://image2url.com/r2/default/images/1775843858548-29ae7a16-81b2-4c75-aded-cfb3093df954.png"
+        if status == "approved":
+            text = (
+                f"<b>╔══════════════════════╗</b>\n"
+                f"<b>      💸 PAYMENT SENT! ✅      </b>\n"
+                f"<b>╚══════════════════════╝</b>\n\n"
+                f"🎉 <b>{name}</b> just got paid!\n\n"
+                f"┌─────────────────────\n"
+                f"│ 💰 <b>Amount</b>  →  <b>₹{amount}</b>\n"
+                f"│ 🏦 <b>UPI</b>     →  <code>{masked}</code>\n"
+                f"│ 🔖 <b>TXN ID</b>  →  <code>{txn_id}</code>\n"
+                f"│ ✅ <b>Status</b>  →  Approved\n"
+                f"└─────────────────────\n\n"
+                f"━━━━━━━━━━━━━━━━━━━━━━\n"
+                f"🚀 <b>You can earn too!</b>\n"
+                f"👉 Join → @{bot_username}\n"
+                f"💎 Refer friends & earn <b>₹{get_setting('per_refer')}</b> each!\n"
+                f"━━━━━━━━━━━━━━━━━━━━━━"
+            )
+            markup = types.InlineKeyboardMarkup()
+            markup.add(types.InlineKeyboardButton("💰 Start Earning Now", url=f"https://t.me/{bot_username}"))
+            bot.send_photo(NOTIFICATION_CHANNEL, photo=WD_IMAGE, caption=text, parse_mode="HTML", reply_markup=markup)
+        else:
+            text = (
+                f"<b>╔══════════════════════╗</b>\n"
+                f"<b>      ❌ WITHDRAWAL REJECTED      </b>\n"
+                f"<b>╚══════════════════════╝</b>\n\n"
+                f"👤 <b>User:</b> {name}\n"
+                f"💸 <b>Amount:</b> ₹{amount}\n\n"
+                f"📩 For help → {HELP_USERNAME}"
+            )
+            bot.send_message(NOTIFICATION_CHANNEL, text, parse_mode="HTML")
+    except Exception as e:
+        print(f"Notification error: {e}")
+
+# ======================== TASK HELPERS ========================
+def get_task(task_id):
+    return db_execute("SELECT * FROM tasks WHERE id=?", (task_id,), fetchone=True)
+
+def get_active_tasks():
+    return db_execute(
+        "SELECT * FROM tasks WHERE status='active' ORDER BY order_num ASC, id DESC",
+        fetch=True
+    ) or []
+
+def get_all_tasks():
+    return db_execute(
+        "SELECT * FROM tasks ORDER BY order_num ASC, id DESC",
+        fetch=True
+    ) or []
+
+def get_task_completion(task_id, user_id):
+    return db_execute(
+        "SELECT * FROM task_completions WHERE task_id=? AND user_id=?",
+        (task_id, user_id), fetchone=True
+    )
+
+def get_task_submission(task_id, user_id):
+    return db_execute(
+        "SELECT * FROM task_submissions WHERE task_id=? AND user_id=? ORDER BY id DESC",
+        (task_id, user_id), fetchone=True
+    )
+
+def get_pending_task_submissions():
+    return db_execute(
+        "SELECT ts.*, t.title as task_title, t.reward as task_reward "
+        "FROM task_submissions ts "
+        "JOIN tasks t ON ts.task_id = t.id "
+        "WHERE ts.status='pending' ORDER BY ts.submitted_at DESC",
+        fetch=True
+    ) or []
+
+def get_task_submission_by_id(sub_id):
+    return db_execute(
+        "SELECT ts.*, t.title as task_title, t.reward as task_reward, t.task_type "
+        "FROM task_submissions ts "
+        "JOIN tasks t ON ts.task_id = t.id "
+        "WHERE ts.id=?",
+        (sub_id,), fetchone=True
+    )
+
+def get_user_completed_tasks(user_id):
+    return db_execute(
+        "SELECT tc.*, t.title as task_title FROM task_completions tc "
+        "JOIN tasks t ON tc.task_id = t.id WHERE tc.user_id=?",
+        (user_id,), fetch=True
+    ) or []
+
+def get_task_stats(task_id):
+    total = db_execute(
+        "SELECT COUNT(*) as c FROM task_submissions WHERE task_id=?",
+        (task_id,), fetchone=True
+    )
+    pending = db_execute(
+        "SELECT COUNT(*) as c FROM task_submissions WHERE task_id=? AND status='pending'",
+        (task_id,), fetchone=True
+    )
+    approved = db_execute(
+        "SELECT COUNT(*) as c FROM task_submissions WHERE task_id=? AND status='approved'",
+        (task_id,), fetchone=True
+    )
+    rejected = db_execute(
+        "SELECT COUNT(*) as c FROM task_submissions WHERE task_id=? AND status='rejected'",
+        (task_id,), fetchone=True
+    )
+    return {
+        "total": total["c"] if total else 0,
+        "pending": pending["c"] if pending else 0,
+        "approved": approved["c"] if approved else 0,
+        "rejected": rejected["c"] if rejected else 0,
+    }
+
+TASK_TYPE_EMOJI = {
+    "channel": "📢","youtube": "▶️","instagram": "📸","twitter": "🐦",
+    "facebook": "📘","website": "🌐","app": "📱","survey": "📋",
+    "referral": "👥","custom": "⚡","video": "🎬","follow": "➕",
+}
+
+def get_task_type_emoji(task_type):
+    return TASK_TYPE_EMOJI.get(task_type, "⚡")
+
+
+def _parse_dt(value):
+    try:
+        return datetime.strptime(str(value), "%Y-%m-%d %H:%M:%S")
+    except Exception:
+        return None
+
+
+def get_active_betnext_round():
+    return db_execute(
+        "SELECT * FROM bet_next_rounds WHERE status='active' AND visible=1 ORDER BY id DESC LIMIT 1",
+        fetchone=True
+    )
+
+
+def get_betnext_round(round_id):
+    return db_execute("SELECT * FROM bet_next_rounds WHERE id=?", (int(round_id),), fetchone=True)
+
+
+def get_betnext_round_totals(round_id):
+    rows = db_execute(
+        "SELECT chosen_option, SUM(amount) as total, COUNT(*) as cnt FROM bet_next_bets WHERE round_id=? GROUP BY chosen_option",
+        (int(round_id),), fetch=True
+    ) or []
+    totals = {}
+    for r in rows:
+        totals[str(r['chosen_option'])] = {"amount": float(r['total'] or 0), "count": int(r['cnt'] or 0)}
+    return totals
+
+
+def get_user_betnext_history(user_id, limit=10):
+    return db_execute(
+        "SELECT b.*, r.option_a, r.option_b, r.winning_option FROM bet_next_bets b JOIN bet_next_rounds r ON r.id=b.round_id WHERE b.user_id=? ORDER BY b.id DESC LIMIT ?",
+        (int(user_id), int(limit)), fetch=True
+    ) or []
+
+
+
+def get_guess_next_display_name():
+    return str(get_setting('guess_next_display_name') or 'Guess Next')
+
+def get_betnext_leaderboard(limit=10):
+    return db_execute(
+        "SELECT user_id, SUM(reward_amount) as total_win, COUNT(*) as wins FROM bet_next_bets WHERE status='won' GROUP BY user_id ORDER BY total_win DESC, wins DESC LIMIT ?",
+        (int(limit),), fetch=True
+    ) or []
+
+
+def create_betnext_round(admin_id, option_a, option_b, start_at=None, end_at=None, min_bet=None, max_bet=None, reward_multiplier=None, distribution_method='fixed', auto_reward=True, visible=True, custom_message=''):
+    now = now_str()
+    start_at = start_at or now
+    end_dt = _parse_dt(end_at) if end_at else (datetime.now() + timedelta(hours=1))
+    end_at = end_dt.strftime("%Y-%m-%d %H:%M:%S")
+    db_execute("UPDATE bet_next_rounds SET status='closed', visible=0 WHERE status='active'")
+    rid = db_lastrowid(
+        "INSERT INTO bet_next_rounds (option_a, option_b, start_at, end_at, min_bet, max_bet, reward_multiplier, reward_mode, distribution_method, status, gst_percent, cooldown_minutes, auto_reward, visible, custom_message, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (
+            str(option_a)[:40], str(option_b)[:40], start_at, end_at,
+            float(min_bet if min_bet is not None else get_setting('bet_next_min_bet') or 1),
+            float(max_bet if max_bet is not None else get_setting('bet_next_max_bet') or 500),
+            float(reward_multiplier if reward_multiplier is not None else get_setting('bet_next_default_multiplier') or 1.8),
+            'multiplier', str(distribution_method or 'fixed')[:20], 'active',
+            float(get_setting('bet_next_gst_percent') or 0), int(get_setting('bet_next_cooldown_minutes') or 0),
+            1 if auto_reward else 0, 1 if visible else 0, str(custom_message or '')[:300], int(admin_id), now
+        )
+    )
+    log_admin_action(admin_id, 'betnext_create_round', f'Round {rid}: {option_a} vs {option_b}')
+    return rid
+
+
+def place_betnext_bet(user_id, option_name, amount):
+    user = get_user(user_id)
+    if not user:
+        return {"ok": False, "message": "User not found."}
+    if not get_setting('games_enabled') or not get_setting('bet_next_enabled'):
+        return {"ok": False, "message": f"{get_guess_next_display_name()} is disabled by admin."}
+    round_row = get_active_betnext_round()
+    if not round_row:
+        return {"ok": False, "message": f"No active {get_guess_next_display_name()} round."}
+    now = datetime.now()
+    start_dt = _parse_dt(round_row['start_at']) or now
+    end_dt = _parse_dt(round_row['end_at']) or now
+    if now < start_dt:
+        return {"ok": False, "message": "Betting has not started yet."}
+    if now > end_dt or str(round_row['status']) != 'active':
+        return {"ok": False, "message": "Betting window is closed."}
+    option_name = str(option_name or '').strip()
+    valid_options = {str(round_row['option_a']), str(round_row['option_b'])}
+    if option_name not in valid_options:
+        return {"ok": False, "message": "Invalid option selected."}
+    amount = round(float(amount or 0), 2)
+    min_bet = float(round_row['min_bet'] or get_setting('bet_next_min_bet') or 1)
+    max_bet = float(round_row['max_bet'] or get_setting('bet_next_max_bet') or amount)
+    if amount < min_bet or amount > max_bet:
+        return {"ok": False, "message": f"Bet must be between ₹{min_bet:.2f} and ₹{max_bet:.2f}."}
+    if float(user['balance'] or 0) < amount:
+        return {"ok": False, "message": "Insufficient balance."}
+    daily_limit = int(get_setting('bet_next_daily_user_limit') or 0)
+    if daily_limit > 0:
+        row = db_execute("SELECT COUNT(*) as c FROM bet_next_bets WHERE user_id=? AND created_at LIKE ?", (int(user_id), f"{datetime.now().strftime('%Y-%m-%d')}%"), fetchone=True)
+        if row and int(row['c'] or 0) >= daily_limit:
+            return {"ok": False, "message": "Daily bet limit reached."}
+    existing = db_execute("SELECT id FROM bet_next_bets WHERE round_id=? AND user_id=?", (int(round_row['id']), int(user_id)), fetchone=True)
+    if existing:
+        return {"ok": False, "message": "You already placed a bet in this round."}
+    new_balance = round(float(user['balance'] or 0) - amount, 2)
+    update_user(user_id, balance=new_balance, last_active_at=now_str())
+    db_execute(
+        "INSERT INTO bet_next_bets (round_id, user_id, chosen_option, amount, created_at) VALUES (?,?,?,?,?)",
+        (int(round_row['id']), int(user_id), option_name, amount, now_str())
+    )
+    db_execute(
+        "INSERT INTO game_history (user_id, game_key, bet_amount, reward_amount, outcome, round_meta, created_at) VALUES (?,?,?,?,?,?,?)",
+        (int(user_id), 'bet_next', amount, 0.0, 'placed', json.dumps({'round_id': int(round_row['id']), 'option': option_name}), now_str())
+    )
+    mark_user_active(user_id, 'bet_next_bet', amount, option_name)
+    return {"ok": True, "message": f"{get_guess_next_display_name()} entry placed successfully.", "round_id": int(round_row['id']), "new_balance": new_balance}
+
+
+def settle_betnext_round(round_id, winning_option, admin_id=0, custom_message=''):
+    round_row = get_betnext_round(round_id)
+    if not round_row:
+        return {"ok": False, "message": "Round not found."}
+    if str(round_row['status']) in ['settled', 'cancelled']:
+        return {"ok": False, "message": "Round already finished."}
+    winning_option = str(winning_option or '').strip()
+    if winning_option not in {str(round_row['option_a']), str(round_row['option_b'])}:
+        return {"ok": False, "message": "Winner must match one of the round options."}
+    bets = db_execute("SELECT * FROM bet_next_bets WHERE round_id=?", (int(round_id),), fetch=True) or []
+    multiplier = float(round_row['reward_multiplier'] or 1.8)
+    gst_percent = float(round_row['gst_percent'] or 0)
+    winners = 0
+    paid_total = 0.0
+    now = now_str()
+    for bet in bets:
+        won = str(bet['chosen_option']) == winning_option
+        reward = 0.0
+        tax = 0.0
+        status = 'lost'
+        if won:
+            gross = round(float(bet['amount'] or 0) * multiplier, 2)
+            profit = max(0.0, gross - float(bet['amount'] or 0))
+            tax = round(profit * gst_percent / 100.0, 2) if get_setting('bet_next_gst_enabled') else 0.0
+            reward = round(gross - tax, 2)
+            user = get_user(int(bet['user_id']))
+            if user:
+                update_user(
+                    int(bet['user_id']),
+                    balance=round(float(user['balance'] or 0) + reward, 2),
+                    total_earned=round(float(user['total_earned'] or 0) + max(0.0, reward - float(bet['amount'] or 0)), 2),
+                    last_active_at=now
+                )
+            status = 'won'
+            winners += 1
+            paid_total += reward
+        db_execute("UPDATE bet_next_bets SET reward_amount=?, tax_amount=?, status=?, settled_at=?, admin_note=? WHERE id=?", (reward, tax, status, now, str(custom_message or '')[:250], int(bet['id'])))
+        db_execute("UPDATE game_history SET reward_amount=?, outcome=?, round_meta=? WHERE user_id=? AND game_key='bet_next' AND created_at=(SELECT MAX(created_at) FROM game_history WHERE user_id=? AND game_key='bet_next')", (reward, status, json.dumps({'round_id': int(round_id), 'winner': winning_option}), int(bet['user_id']), int(bet['user_id'])))
+        try:
+            if won:
+                safe_send(int(bet['user_id']), f"{pe('party')} <b>{get_guess_next_display_name()} Win!</b>\n\nWinner: <b>{winning_option}</b>\nReward: <b>₹{reward:.2f}</b>\nTax: ₹{tax:.2f}")
+            else:
+                safe_send(int(bet['user_id']), f"{pe('info')} <b>{get_guess_next_display_name()} Result</b>\n\nWinner: <b>{winning_option}</b>\nYour option: <b>{bet['chosen_option']}</b>\nBetter luck next round.")
+        except Exception:
+            pass
+    db_execute("UPDATE bet_next_rounds SET winning_option=?, status='settled', settled_at=?, custom_message=? WHERE id=?", (winning_option, now, str(custom_message or round_row['custom_message'] or '')[:300], int(round_id)))
+    log_admin_action(admin_id or ADMIN_ID, 'betnext_settle_round', f'Round {round_id} winner {winning_option}; winners={winners}; paid={paid_total}')
+    return {"ok": True, "message": "Round settled.", "winners": winners, "paid_total": round(paid_total,2)}
+
+
+def cancel_betnext_round(round_id, admin_id=0, reason=''):
+    round_row = get_betnext_round(round_id)
+    if not round_row:
+        return {"ok": False, "message": "Round not found."}
+    if str(round_row['status']) in ['settled', 'cancelled']:
+        return {"ok": False, "message": "Round already finished."}
+    bets = db_execute("SELECT * FROM bet_next_bets WHERE round_id=?", (int(round_id),), fetch=True) or []
+    now = now_str()
+    refunded = 0.0
+    for bet in bets:
+        user = get_user(int(bet['user_id']))
+        if user:
+            refund = round(float(bet['amount'] or 0), 2)
+            update_user(int(bet['user_id']), balance=round(float(user['balance'] or 0) + refund, 2), last_active_at=now)
+            refunded += refund
+        db_execute("UPDATE bet_next_bets SET status='refunded', reward_amount=?, settled_at=?, admin_note=? WHERE id=?", (float(bet['amount'] or 0), now, str(reason or 'Round cancelled')[:250], int(bet['id'])))
+    db_execute("UPDATE bet_next_rounds SET status='cancelled', settled_at=?, custom_message=? WHERE id=?", (now, str(reason or 'Round cancelled')[:300], int(round_id)))
+    log_admin_action(admin_id or ADMIN_ID, 'betnext_cancel_round', f'Round {round_id} refunded={refunded}')
+    return {"ok": True, "message": "Round cancelled and refunded.", "refunded": round(refunded,2)}
